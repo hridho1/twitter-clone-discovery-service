@@ -1,0 +1,49 @@
+variables:
+  GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+  GIT_DEPTH: 0
+
+stages:
+  - build
+  - test
+  - sonarqube
+  - deploy
+
+build:
+  stage: build
+  script:
+    - ./gradlew clean build --no-daemon
+
+test:
+  stage: test
+  script:
+    - ./gradlew test --no-daemon
+  dependencies:
+    - build
+  artifacts:
+    paths:
+      - build/reports/jacoco/test/jacocoTestReport.xml
+    when: always
+
+# sonarqube-check:
+#   stage: sonarqube
+#   variables:
+#     GIT_DEPTH: 0   # fetch full history for sonar
+#   script:
+#     - ./gradlew test sonar jacocoTestReport
+
+deploy:
+  stage: deploy
+  script:
+    # Stop and remove the existing container if it exists
+    - if docker ps -a --filter "name=discovery-service" --format '{{.Names}}' | grep -q "discovery-service"; then docker rm -f discovery-service; fi
+
+    # Remove the old image if it exists (check for the image tag explicitly)
+    - if docker images -q discovery-service:latest; then docker rmi discovery-service:latest; else echo "Image 'discovery-service' not found, proceeding with build."; fi
+
+    - ./gradlew build --no-daemon
+
+    # Build the Docker image
+    - docker build -t discovery-service .
+
+    # Run the new container
+    - docker run -d -p 8761:8761 --name discovery-service discovery-service
