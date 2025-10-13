@@ -34,16 +34,31 @@ test:
 deploy:
   stage: deploy
   script:
+    # Ensure shared Docker network exists
+    - if ! docker network ls --filter "name=^microservices-net$" --format '{{.Name}}' | grep -q "microservices-net"; then docker network create microservices-net; fi
+
+    # Connect dependent services to the shared network if they are already running
+    - |
+      for svc in tweet-service api-gateway; do
+        if docker ps -a --format '{{.Names}}' | grep -q "^${svc}$"; then
+          if ! docker inspect -f '{{json .NetworkSettings.Networks}}' "${svc}" | grep -q "microservices-net"; then
+            docker network connect microservices-net "${svc}";
+          fi;
+        else
+          echo "Warning: container '${svc}' is not present; ensure it is deployed separately.";
+        fi;
+      done
+
     # Stop and remove the existing container if it exists
     - if docker ps -a --filter "name=discovery-service" --format '{{.Names}}' | grep -q "discovery-service"; then docker rm -f discovery-service; fi
 
     # Remove the old image if it exists (check for the image tag explicitly)
-    - if docker images -q discovery-service:latest; then docker rmi discovery-service:latest; else echo "Image 'discovery-service' not found, proceeding with build."; fi
+    - if docker images -q discovery-service:latest; then docker rmi discovery-service:latest; else echo "Image 'discovery-service:latest' not found, proceeding with build."; fi
 
     - ./gradlew build --no-daemon
 
     # Build the Docker image
-    - docker build -t discovery-service .
+    - docker build -t discovery-service:latest .
 
     # Run the new container
-    - docker run -d -p 8761:8761 --name discovery-service discovery-service
+    - docker run -d -p 8761:8761 --name discovery-service --hostname discovery-service --network microservices-net discovery-service:latest
