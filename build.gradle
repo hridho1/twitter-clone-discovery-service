@@ -2,6 +2,8 @@ plugins {
     id 'org.springframework.boot' version '3.2.9'
     id 'io.spring.dependency-management' version '1.1.5'
     id 'java'
+    id "org.sonarqube" version "6.3.1.5724"
+    id "jacoco"
 }
 
 group = 'com.discovery'
@@ -34,4 +36,20 @@ dependencyManagement {
 
 test {
     useJUnitPlatform()
+    finalizedBy jacocoTestReport // Ensure Jacoco report is generated after tests
+}
+
+sonar {
+    properties {
+        property "sonar.projectKey", "I500860_discovery-service_70046e16-5ad4-4948-94b2-0a592463b72e"
+        property "sonar.projectName", "discovery-service"
+        property "sonar.qualitygate.wait", true
+        property "sonar.token", "sqp_b100cf56cc7a304f950e4ddce50953a3ca9a2a10"
+    }
+}
+
+jacocoTestReport {
+    reports {
+        xml.required = true // Ensure that the XML report is generated
+    }
 }

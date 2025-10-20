@@ -24,12 +24,12 @@ test:
       - build/reports/jacoco/test/jacocoTestReport.xml
     when: always
 
-# sonarqube-check:
-#   stage: sonarqube
-#   variables:
-#     GIT_DEPTH: 0   # fetch full history for sonar
-#   script:
-#     - ./gradlew test sonar jacocoTestReport
+sonarqube-check:
+  stage: sonarqube
+  variables:
+    GIT_DEPTH: 0   # fetch full history for sonar
+  script:
+    - ./gradlew test sonar jacocoTestReport
 
 deploy:
   stage: deploy
