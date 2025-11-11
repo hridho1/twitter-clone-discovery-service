@@ -1,0 +1,16 @@
+services:
+  discovery-service:
+    container_name: discovery-service
+    hostname: discovery-service
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8761:8761"
+    networks:
+      - microservices-net
+    restart: unless-stopped
+
+networks:
+  microservices-net:
+    external: true

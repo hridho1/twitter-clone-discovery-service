@@ -49,16 +49,6 @@ deploy:
         fi;
       done
 
-    # Stop and remove the existing container if it exists
-    - if docker ps -a --filter "name=discovery-service" --format '{{.Names}}' | grep -q "discovery-service"; then docker rm -f discovery-service; fi
-
-    # Remove the old image if it exists (check for the image tag explicitly)
-    - if docker images -q discovery-service:latest; then docker rmi discovery-service:latest; else echo "Image 'discovery-service:latest' not found, proceeding with build."; fi
-
-    - ./gradlew build --no-daemon
-
-    # Build the Docker image
-    - docker build -t discovery-service:latest .
-
-    # Run the new container
-    - docker run -d -p 8761:8761 --name discovery-service --hostname discovery-service --network microservices-net discovery-service:latest
+    # Recreate the discovery-service container via Docker Compose
+    - docker compose -f docker-compose.yml down --remove-orphans || true
+    - docker compose -f docker-compose.yml up -d --build
