@@ -6,7 +6,9 @@ stages:
   - build
   - test
   - sonarqube
+  - zap
   - deploy
+  - push
 
 build:
   stage: build
@@ -31,6 +33,38 @@ sonarqube-check:
   script:
     - ./gradlew test sonar jacocoTestReport
 
+zap-security-scan:
+  stage: zap
+  dependencies:
+    - build
+  script:
+    # Ensure shared Docker network exists
+    - if ! docker network ls --filter "name=^microservices-net$" --format '{{.Name}}' | grep -q "microservices-net"; then docker network create microservices-net; fi
+    # Package the jar for Dockerfile-based builds
+    - ./gradlew clean bootJar --no-daemon
+    - docker compose -f docker-compose.yml down --remove-orphans || true
+    - docker compose -f docker-compose.yml up -d --build
+
+    - echo "Waiting for discovery-service to start..."
+    - |
+      for i in {1..60}; do
+        if docker run --rm --network=microservices-net curlimages/curl http://discovery-service:8761 -s > /dev/null; then
+          echo "discovery-service is up!";
+          break;
+        fi;
+        echo "discovery-service not ready ($i)...";
+        sleep 2;
+      done
+
+    - export TARGET_URL="http://discovery-service:8761"
+    - mkdir -p zap-reports
+    - docker run --rm --network=microservices-net -v "$(pwd)/zap-reports:/zap/wrk" zaproxy/zap-weekly zap-baseline.py -t "$TARGET_URL" -r zap-report.html -J zap-report.json || true
+  artifacts:
+    paths:
+      - zap-reports/zap-report.html
+      - zap-reports/zap-report.json
+    expire_in: 1 week
+
 deploy:
   stage: deploy
   script:
@@ -52,3 +86,21 @@ deploy:
     # Recreate the discovery-service container via Docker Compose
     - docker compose -f docker-compose.yml down --remove-orphans || true
     - docker compose -f docker-compose.yml up -d --build
+
+docker-push:
+  stage: push
+  dependencies:
+    - build
+  script:
+    # Package the jar for Dockerfile-based builds
+    - ./gradlew clean bootJar --no-daemon
+    - ': "${DOCKERHUB_USERNAME:?Missing DOCKERHUB_USERNAME}"'
+    - ': "${DOCKERHUB_PASSWORD:?Missing DOCKERHUB_PASSWORD}"'
+    - echo "$DOCKERHUB_PASSWORD" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+    - IMAGE="${DOCKERHUB_USERNAME}/discovery-service"
+    - echo "Using IMAGE=$IMAGE"
+    - docker buildx rm multiarch || true
+    - docker buildx create --use --name multiarch --driver docker-container
+    - docker buildx build --platform linux/amd64,linux/arm64 -t "$IMAGE:$CI_COMMIT_SHORT_SHA" -t "$IMAGE:latest" --push .
+  only:
+    - main
