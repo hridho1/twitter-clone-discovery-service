@@ -47,18 +47,18 @@ zap-security-scan:
     - docker compose -f docker-compose.yml down --remove-orphans || true
     - docker compose -f docker-compose.yml up -d --build
 
-    - echo "Waiting for api-gateway to start..."
+    - echo "Waiting for discovery-service to start..."
     - |
       for i in {1..60}; do
-        if docker run --rm --network=microservices-net curlimages/curl http://api-gateway:8080 -s > /dev/null; then
-          echo "api-gateway is up!";
+        if docker run --rm --network=microservices-net curlimages/curl http://discovery-service:8761 -s > /dev/null; then
+          echo "discovery-service is up!";
           break;
         fi;
-        echo "api-gateway not ready ($i)...";
+        echo "discovery-service not ready ($i)...";
         sleep 2;
       done
 
-    - export TARGET_URL="http://api-gateway:8080"
+    - export TARGET_URL="http://discovery-service:8761"
     - mkdir -p zap-reports
     - docker run --rm --network=microservices-net -v "$(pwd)/zap-reports:/zap/wrk" zaproxy/zap-weekly zap-baseline.py -t "$TARGET_URL" -r zap-report.html -J zap-report.json || true
   artifacts:
@@ -85,7 +85,7 @@ deploy:
         fi;
       done
 
-    # Recreate the api-gateway container via Docker Compose
+    # Recreate the discovery-service container via Docker Compose
     - docker compose -f docker-compose.yml down --remove-orphans || true
     - docker compose -f docker-compose.yml up -d --build
 
@@ -99,7 +99,7 @@ docker-push:
     - ': "${DOCKERHUB_USERNAME:?Missing DOCKERHUB_USERNAME}"'
     - ': "${DOCKERHUB_PASSWORD:?Missing DOCKERHUB_PASSWORD}"'
     - echo "$DOCKERHUB_PASSWORD" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
-    - IMAGE="${DOCKERHUB_USERNAME}/api-gateway"
+    - IMAGE="${DOCKERHUB_USERNAME}/discovery-service"
     - echo "Using IMAGE=$IMAGE"
     - docker buildx rm multiarch || true
     - docker buildx create --use --name multiarch --driver docker-container
@@ -119,6 +119,6 @@ deploy_cloud:
     - gcloud --version
     - kubectl version --client
   script:
-    - kubectl apply -f api-gateway-deployment.yaml -f api-gateway-service.yaml --validate=false
-    - kubectl rollout restart deployment/api-gateway
-    - kubectl rollout status deployment/api-gateway --timeout=60s
+    - kubectl apply -f discovery-service-deployment.yaml -f discovery-service-service.yaml --validate=false
+    - kubectl rollout restart deployment/discovery-service
+    - kubectl rollout status deployment/discovery-service --timeout=60s
