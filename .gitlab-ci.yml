@@ -122,3 +122,4 @@ deploy_cloud:
     - kubectl apply -f discovery-service-deployment.yaml -f discovery-service-service.yaml --validate=false
     - kubectl rollout restart deployment/discovery-service
     - kubectl rollout status deployment/discovery-service --timeout=60s
+
