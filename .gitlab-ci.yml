@@ -10,7 +10,7 @@ stages:
   - zap
   - deploy
   - push
-  - deploy_cloud
+  - deploy-cloud
 
 build:
   stage: build
@@ -107,8 +107,8 @@ docker-push:
   only:
     - main
 
-deploy_cloud:
-  stage: deploy
+deploy-cloud:
+  stage: deploy-cloud
   before_script:
     # --- THE FIX ---
     # 1. Add Homebrew and User paths so the runner can find 'gcloud' and 'kubectl'
@@ -121,5 +121,5 @@ deploy_cloud:
   script:
     - kubectl apply -f discovery-service-deployment.yaml -f discovery-service-service.yaml --validate=false
     - kubectl rollout restart deployment/discovery-service
-    - kubectl rollout status deployment/discovery-service --timeout=60s
+    - kubectl rollout status deployment/discovery-service --timeout=100s
 
